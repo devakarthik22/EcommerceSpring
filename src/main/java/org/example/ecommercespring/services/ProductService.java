@@ -8,12 +8,17 @@ import org.example.ecommercespring.mappers.ProductMapper;
 import org.example.ecommercespring.entity.Product;
 import org.example.ecommercespring.repository.CategoryRepository;
 import org.example.ecommercespring.repository.ProductRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class ProductService implements IProductService {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductService.class);
 
     private final ProductRepository repo;
     private final CategoryRepository categoryRepository;
@@ -24,10 +29,7 @@ public class ProductService implements IProductService {
     }
 
     public ProductDTO getProductById(Long id) {
-    //        return repo.findById(id)
-    //                .map(ProductMapper::toDto)
-    //                .orElseThrow(() -> new Exception("Product not found"));`
-
+        log.debug("Looking up product " + id);
         Product product = repo.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException("Product with ID " + id + " not found"));
 
@@ -36,11 +38,16 @@ public class ProductService implements IProductService {
 
     @Override
     public ProductDTO createProduct(ProductDTO dto) throws Exception {
-        Category category = categoryRepository.findById(dto.getCategoryId())
-                .orElseThrow(() -> new Exception("Category not found"));
+        try {
+            Category category = categoryRepository.findById(dto.getCategoryId())
+                    .orElseThrow(() -> new Exception("Category not found"));
 
-        Product saved = repo.save(ProductMapper.toEntity(dto, category));
-        return ProductMapper.toDto(saved);
+            Product saved = repo.save(ProductMapper.toEntity(dto, category));
+            return ProductMapper.toDto(saved);
+        } catch (Exception e) {
+            log.error("Failed to create product");
+            return null;
+        }
     }
 
     @Override
@@ -52,7 +59,11 @@ public class ProductService implements IProductService {
     }
 
     public List<ProductDTO> getProductsByIds(List<Long> ids) {
-        List<Product> products = repo.findAllById(ids);
-        return ProductMapper.toDtoList(products);
+        List<ProductDTO> result = new ArrayList<>();
+        for (Long id : ids) {
+            Product p = repo.findById(id).get();
+            result.add(ProductMapper.toDto(p));
+        }
+        return result;
     }
 }
